@@ -53,44 +53,8 @@ Write-Ok "Python：$pythonExe"
 $pythonwExe = Join-Path (Split-Path -Parent $pythonExe) "pythonw.exe"
 if (-not (Test-Path $pythonwExe)) { $pythonwExe = $pythonExe }
 
-# ---------------------------------------------------------------------------
-# 2. 偵測 Google Drive 同步資料夾，建立專屬子資料夾
-# ---------------------------------------------------------------------------
-Write-Step "偵測 Google Drive 同步資料夾"
-$driveRoot = $null
-if ($OutputDir) {
-    $driveRoot = $OutputDir
-} else {
-    $candidates = @(
-        (Join-Path $env:USERPROFILE "Google Drive\My Drive"),
-        (Join-Path $env:USERPROFILE "My Drive"),
-        "G:\My Drive", "H:\My Drive", "D:\My Drive", "E:\My Drive", "F:\My Drive"
-    )
-    foreach ($c in $candidates) {
-        if (Test-Path $c) { $driveRoot = $c; break }
-    }
-}
-if (-not $driveRoot) {
-    Write-Warn2 "找不到 Google Drive 同步資料夾。"
-    Write-Host "    若尚未安裝，請先安裝 Google Drive for desktop 並登入："
-    Write-Host "    https://www.google.com/drive/download/"
-    Write-Host "    現在請手動選擇同步資料夾（例如 G:\My Drive）..."
-    Add-Type -AssemblyName System.Windows.Forms
-    $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-    $dialog.Description = "選擇 Google Drive 同步資料夾（My Drive）"
-    if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
-        $driveRoot = $dialog.SelectedPath
-    } else {
-        Write-Host "已取消。安裝好 Drive for desktop 後再重新執行。" -ForegroundColor Red
-        exit 1
-    }
-}
-# 若使用者直接指定了專屬資料夾就用它，否則在 Drive 根目錄下建立子資料夾
-if ((Split-Path -Leaf $driveRoot) -eq "ARAMWarCriminalSync") {
-    $syncOutputDir = $driveRoot
-} else {
-    $syncOutputDir = Join-Path $driveRoot "ARAMWarCriminalSync"
-}
+# 輸出資料夾改為程式目錄下的 output（本機暫存，不用 Google Drive）
+$syncOutputDir = Join-Path $ScriptDir "output"
 New-Item -ItemType Directory -Force -Path (Join-Path $syncOutputDir "matches") | Out-Null
 Write-Ok "輸出資料夾：$syncOutputDir"
 
@@ -130,6 +94,8 @@ $config = [ordered]@{
     lol_install_dir  = $lolInstallDir
     lookback_days    = 14
     max_scan_matches = 300
+    worker_url       = "https://line-group-gemini-bot.liyocharn.workers.dev"
+    worker_key       = ""
 }
 $configPath = Join-Path $ScriptDir "config.json"
 $config | ConvertTo-Json | Set-Content -Path $configPath -Encoding UTF8
@@ -163,7 +129,7 @@ Register-ScheduledTask -TaskName $TaskName `
     -Action $action `
     -Trigger @($triggerLogon, $triggerDaily, $triggerRepeat) `
     -Settings $settings `
-    -Description "ARAM 海克斯大亂鬥 LCU 唯讀同步：每 10 分鐘把已結束對局 JSON 同步到 Google Drive 資料夾，供每日戰犯分析。" `
+    -Description "ARAM 海克斯大亂鬥 LCU 唯讀同步：每 10 分鐘把已結束對局上傳到 Cloudflare Worker，供戰犯榜分析。" `
     -Force | Out-Null
 Write-Ok "排程已註冊（登入時、每 10 分鐘、每日 00:25；錯過會補跑）"
 
@@ -183,13 +149,12 @@ Write-Host "對局 JSON ：$syncOutputDir\matches\match-<gameId>.json"
 Write-Host "心跳檔    ：$syncOutputDir\heartbeat.json"
 if ($probeExit -eq 0 -and $syncExit -eq 0) {
     Write-Host "測試成功。之後每 10 分鐘自動同步，不需再手動操作。" -ForegroundColor Green
-    Write-Host "最後一步：回到 Muse 聊天，確認 Drive 已連接並告訴助理同步成功，"
+    Write-Host "最後一步：打開 config.json 改 expected_riot_id、worker_url、worker_key"
     Write-Host "助理會設定每日 00:30 戰犯分析排程。"
 } else {
     Write-Host "測試未完全成功（probe=$probeExit, sync=$syncExit）。常見原因與下一步：" -ForegroundColor Yellow
     Write-Host "  1. LoL 客戶端未開啟或未登入 -> 開啟並登入後，排程會在 10 分鐘內自動補抓；"
     Write-Host "     也可手動執行：& `"$pythonExe`" `"$scriptPath`" --probe"
     Write-Host "  2. 登入帳號不是 $ExpectedRiotId -> 換帳號登入，或修改 config.json 的 expected_riot_id"
-    Write-Host "  3. Drive 尚未同步 -> 確認 Drive for desktop 已登入且圖示顯示同步完成"
     Write-Host "  診斷報告（已去敏）可貼給助理看：$syncOutputDir\probe-report.json"
 }
