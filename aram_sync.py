@@ -93,6 +93,8 @@ DEFAULT_CONFIG = {
     "lol_install_dir": "",
     "lookback_days": 14,
     "max_scan_matches": 300,
+    "worker_url": "",
+    "worker_key": "",
 }
 
 # 常見 LoL 安裝目錄候選（多磁碟）。
@@ -757,6 +759,7 @@ def sync_once(config: dict, output_dir: Path, client: Any = None,
                         output_dir / "matches" / f"match-{game_id}.json",
                         transformed)
                     state.mark_exported(game_id)
+                    upload_to_worker(config, transformed)
                 result["exported_new"] += 1
             if oldest_creation is not None and oldest_creation < cutoff_ms:
                 break
@@ -971,3 +974,19 @@ def main(argv: Optional[list[str]] = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def upload_to_worker(config, transformed):
+    url = (config.get("worker_url") or "").strip()
+    key = (config.get("worker_key") or "").strip()
+    if not url or not key:
+        return
+    try:
+        import urllib.request as _u
+        req = _u.Request(url.rstrip("/") + "/aram/upload",
+                         data=json.dumps(transformed, ensure_ascii=False).encode("utf-8"),
+                         headers={"Content-Type": "application/json", "x-aram-key": key},
+                         method="POST")
+        _u.urlopen(req, timeout=15).read()
+    except Exception as exc:
+        log_line(f"Worker 上傳失敗（不影響 Drive 同步）：{exc}")
