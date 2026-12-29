@@ -972,9 +972,6 @@ def main(argv: Optional[list[str]] = None) -> int:
     return 1
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
-
 
 def upload_to_worker(config, transformed):
     url = (config.get("worker_url") or "").strip()
@@ -985,8 +982,12 @@ def upload_to_worker(config, transformed):
         import urllib.request as _u
         req = _u.Request(url.rstrip("/") + "/aram/upload",
                          data=json.dumps(transformed, ensure_ascii=False).encode("utf-8"),
-                         headers={"Content-Type": "application/json", "x-aram-key": key},
+                         headers={"Content-Type": "application/json", "x-aram-key": key, "User-Agent": "ARAMWarCriminalSync/1.0"},
                          method="POST")
         _u.urlopen(req, timeout=15).read()
     except Exception as exc:
         log_line(f"Worker 上傳失敗（不影響 Drive 同步）：{exc}")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
