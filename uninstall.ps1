@@ -1,4 +1,4 @@
-# ARAM 海克斯大亂鬥 LCU 唯讀同步 - 移除程式
+﻿# ARAM 海克斯大亂鬥 LCU 唯讀同步 - 移除程式
 # 用法：powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
 # 預設只移除排程，保留資料與設定；加 -RemoveData / -RemoveConfig 才刪除。
 param(
