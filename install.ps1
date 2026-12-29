@@ -1,4 +1,4 @@
-# ARAM 海克斯大亂鬥 LCU 唯讀同步 - 安裝程式（一般使用者權限即可）
+﻿# ARAM 海克斯大亂鬥 LCU 唯讀同步 - 安裝程式（一般使用者權限即可）
 # 用法：powershell -ExecutionPolicy Bypass -File .\install.ps1
 # 可選參數：-OutputDir <Drive 同步資料夾> -LolDir <LoL 安裝目錄> -PythonPath <python.exe 路徑>
 param(
